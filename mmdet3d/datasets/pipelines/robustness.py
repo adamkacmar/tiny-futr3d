@@ -110,6 +110,19 @@ class RobustnessLiDARDrop:
 
 
 @PIPELINES.register_module()
+class RandomSensorDrop:
+    """Keep both sensors, zero all raw views, or zero all points equally often."""
+
+    def __call__(self, results):
+        outcome = np.random.randint(3)
+        if outcome == 1:
+            results['img'] = [np.zeros_like(img) for img in results['img']]
+        elif outcome == 2:
+            results = RobustnessLiDARDrop()(results)
+        return results
+
+
+@PIPELINES.register_module()
 class RobustnessObjectFailure:
     """nuScenes-R Randomdropforeground: one supplied flag per keyframe."""
 

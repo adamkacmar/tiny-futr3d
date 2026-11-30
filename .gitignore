@@ -3,4 +3,5 @@ data/nuscenes/
 mmdet3d.egg-info/
 mmdet3d/.mim/
 work_dirs/
+graphify-out/
 *.pth
