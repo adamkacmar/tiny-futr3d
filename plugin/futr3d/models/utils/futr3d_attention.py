@@ -389,6 +389,9 @@ class FUTR3DAttention(BaseModule):
         elif self.use_lidar and self.use_camera:
             if self.query_router is not None:
                 pts_output, img_output = self.query_router(pts_output, img_output)
+                if self.query_router.diagnostics:
+                    self.query_router.last_routing['reference_points'] = (
+                        reference_points.detach())
             output = torch.cat((img_output, pts_output), dim=2)
             output = self.modality_fusion_layer(output)
         elif self.use_camera and self.use_radar:

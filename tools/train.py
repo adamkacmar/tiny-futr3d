@@ -16,6 +16,7 @@ from mmcv.runner import get_dist_info, init_dist
 from mmdet import __version__ as mmdet_version
 from mmdet3d import __version__ as mmdet3d_version
 from mmdet3d.apis import init_random_seed, train_model
+from mmdet3d.apis.encoder_init import load_sensor_encoders
 from mmdet3d.datasets import build_dataset
 from mmdet3d.models import build_model
 from mmdet3d.utils import collect_env, get_root_logger
@@ -245,6 +246,11 @@ def main():
         train_cfg=cfg.get('train_cfg'),
         test_cfg=cfg.get('test_cfg'))
     model.init_weights()
+    encoder_checkpoint = cfg.get('sensor_encoder_checkpoint')
+    if encoder_checkpoint and cfg.get('load_from'):
+        raise ValueError('Choose sensor_encoder_checkpoint or load_from')
+    if encoder_checkpoint and not cfg.get('resume_from'):
+        load_sensor_encoders(model, encoder_checkpoint, logger)
     
     logger.info(f'Model:\n{model}')
     datasets = [build_dataset(cfg.data.train)]

@@ -3,6 +3,7 @@ _base_ = ['./lidar_0075v_cam_vov_aqr.py']
 point_cloud_range = {{_base_.point_cloud_range}}
 class_names = {{_base_.class_names}}
 file_client_args = {{_base_.file_client_args}}
+train_pipeline_without_sensor_drop = {{_base_.train_pipeline}}
 
 train_pipeline = [
     dict(type='LoadMultiViewImageFromFiles', to_float32=True),
