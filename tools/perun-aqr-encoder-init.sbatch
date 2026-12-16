@@ -39,7 +39,6 @@ run_dir="work_dirs/${SLURM_JOB_NAME}_b$((8 * samples_per_gpu))_${epochs}e_seed0_
 mkdir -p work_dirs
 mkdir "$run_dir"
 printf 'Run directory: %s\n' "$run_dir"
-git rev-parse HEAD > "$run_dir/git_commit.txt"
 sha256sum "$checkpoint" "$train_info" > "$run_dir/inputs.sha256"
 
 srun python -u -m torch.distributed.run --standalone --nproc-per-node=8 \

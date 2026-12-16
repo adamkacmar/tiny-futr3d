@@ -65,7 +65,7 @@ Look for finite training losses and check GPU memory during the smoke test. The
 20-minute allocation may end before the first epoch checkpoint. After the
 smoke test, use the same epoch count and samples per GPU for both full runs.
 The provisional schedule is 12 epochs with clean validation and checkpoints
-every epoch. Each run records the commit and input hashes.
+every epoch. Each run records the input hashes. Record the source commit separately from Beast3.
 
 ```bash
 sbatch --job-name=aqr-enc-drop tools/perun-aqr-encoder-init.sbatch drop "$train_info" 12 4
