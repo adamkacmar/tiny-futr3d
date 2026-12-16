@@ -6,7 +6,7 @@ import numpy as np
 import torch
 from mmcv.parallel import MMDataParallel, MMDistributedDataParallel
 from mmcv.runner import (HOOKS, DistSamplerSeedHook, EpochBasedRunner,
-                         Fp16OptimizerHook, OptimizerHook, build_optimizer,
+                         Fp16OptimizerHook, Hook, OptimizerHook, build_optimizer,
                          build_runner, get_dist_info)
 from mmcv.utils import build_from_cfg
 from torch import distributed as dist
@@ -24,6 +24,16 @@ from mmseg.datasets import build_dataloader as build_mmseg_dataloader
 from mmseg.utils import get_root_logger as get_mmseg_root_logger
 
 from .distributed import CompatibleMMDistributedDataParallel
+
+
+class ReviewAfterFirstEpochHook(Hook):
+    """Stop the runner after the first checkpoint and validation."""
+
+    def after_train_epoch(self, runner):
+        if runner.epoch == 0:
+            # Keep the full cosine schedule through the final optimizer step.
+            runner._max_epochs = 1
+            runner.logger.info('Epoch-one review checkpoint and validation complete.')
 
 
 def init_random_seed(seed=None, device='cuda'):
@@ -313,6 +323,21 @@ def train_detector(model,
 
     if resume_from is not None:
         cfg.resume_from = resume_from
+
+    if cfg.get('review_after_epoch_one'):
+        checkpoint_cfg = cfg.get('checkpoint_config') or {}
+        evaluation_cfg = cfg.get('evaluation', {})
+        if (not validate or not isinstance(runner, EpochBasedRunner)
+                or cfg.resume_from or cfg.workflow != [('train', 1)]
+                or checkpoint_cfg.get('interval') != 1
+                or not checkpoint_cfg.get('by_epoch', True)
+                or not checkpoint_cfg.get('save_optimizer', True)
+                or evaluation_cfg.get('interval', 1) != 1
+                or (evaluation_cfg.get('start') or 0) > 1):
+            raise ValueError(
+                'Epoch-one review requires a fresh epoch-based training run '
+                'with checkpointing and validation after epoch one.')
+        runner.register_hook(ReviewAfterFirstEpochHook(), priority='LOWEST')
 
     if cfg.resume_from:
         runner.resume(cfg.resume_from)

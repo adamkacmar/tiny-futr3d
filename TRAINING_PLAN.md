@@ -58,23 +58,36 @@ train_info=work_dirs/perun_aqr_drop_b32_corrected_6e_seed0_187312/nuscenes_infos
 test -s "$train_info"
 
 sbatch --job-name=aqr-enc-smoke --time=00:20:00 \
-  tools/perun-aqr-encoder-init.sbatch drop "$train_info" 12 4
+  tools/perun-aqr-encoder-init.sbatch drop "$train_info" 12 2
 ```
 
 Look for finite training losses and check GPU memory during the smoke test. The
 20-minute allocation may end before the first epoch checkpoint. After the
 smoke test, use the same epoch count and samples per GPU for both full runs.
 The provisional schedule is 12 epochs with clean validation and checkpoints
-every epoch. Each run records the input hashes. Record the source commit separately from Beast3.
+every epoch. The batch-32 test ran out of CUDA memory on backward with
+trainable encoders. The commands below use batch 16. Each run records the
+input hashes. Record the source commit separately from Beast3.
 
 ```bash
-sbatch --job-name=aqr-enc-drop tools/perun-aqr-encoder-init.sbatch drop "$train_info" 12 4
-sbatch --job-name=aqr-enc-no-drop tools/perun-aqr-encoder-init.sbatch no-drop "$train_info" 12 4
+sbatch --job-name=aqr-enc-review --time=02:00:00 \
+  tools/perun-aqr-encoder-init.sbatch drop "$train_info" 12 2 review
 
-# Substitute the job ID for the dropout training run.
-run=work_dirs/aqr-enc-drop_b32_12e_seed0_TRAIN_JOB_ID
+# Substitute the job ID from the review submission.
+run=work_dirs/aqr-enc-review_b16_12e_seed0_REVIEW_JOB_ID
 sbatch tools/perun-aqr-inspect.sbatch "$run/epoch_1.pth"
+
+# After reviewing epoch one, continue through epoch 12.
+sbatch --job-name=aqr-enc-drop \
+  tools/perun-aqr-encoder-init.sbatch drop "$train_info" 12 2 resume "$run/epoch_1.pth"
+
+sbatch --job-name=aqr-enc-no-drop \
+  tools/perun-aqr-encoder-init.sbatch no-drop "$train_info" 12 2
 ```
+
+Review mode exits after the first checkpoint and validation while keeping the
+full cosine schedule for epoch one. Resume mode restores model and optimizer
+state and uses a new output directory. It continues without another review stop.
 
 Slurm logs are named `slurm-<job-name>-<job-id>.out`. Each inspection job writes
 `work_dirs/aqr_inspect_<job-id>/` with BEV figures, box JSON, and the

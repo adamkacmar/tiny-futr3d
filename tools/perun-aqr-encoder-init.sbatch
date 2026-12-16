@@ -20,6 +20,22 @@ variant=${1:?Use drop or no-drop}
 train_info=$(realpath -e "${2:?Pass the verified corrected training pickle}")
 epochs=${3:-12}
 samples_per_gpu=${4:-4}
+mode=${5:-full}
+resume_args=()
+review=False
+case "$mode" in
+  full) ;;
+  review) review=True ;;
+  resume)
+    resume_checkpoint=$(realpath -e "${6:?Pass the review checkpoint}")
+    if [[ ! -s "$resume_checkpoint" ]]; then
+      printf 'Resume checkpoint missing or empty: %s\n' "$resume_checkpoint" >&2
+      exit 1
+    fi
+    resume_args=(--resume-from "$resume_checkpoint")
+    ;;
+  *) printf 'Use full, review, or resume\n' >&2; exit 2 ;;
+esac
 prefix=plugin/futr3d/configs/lidar_cam/lidar_0075v_cam_vov_aqr_encoder_init
 case "$variant" in
   drop) config="${prefix}.py" ;;
@@ -39,11 +55,17 @@ run_dir="work_dirs/${SLURM_JOB_NAME}_b$((8 * samples_per_gpu))_${epochs}e_seed0_
 mkdir -p work_dirs
 mkdir "$run_dir"
 printf 'Run directory: %s\n' "$run_dir"
+if [[ "$mode" == resume ]]; then
+  printf 'Resuming from: %s\n' "$resume_checkpoint"
+  sha256sum "$resume_checkpoint" > "$run_dir/resume.sha256"
+fi
 sha256sum "$checkpoint" "$train_info" > "$run_dir/inputs.sha256"
 
 srun python -u -m torch.distributed.run --standalone --nproc-per-node=8 \
   tools/train.py "$config" --launcher pytorch --seed 0 --work-dir "$run_dir" \
+  "${resume_args[@]}" \
   --cfg-options "sensor_encoder_checkpoint=$checkpoint" \
     "data.train.ann_file=$train_info" "runner.max_epochs=$epochs" \
+    "review_after_epoch_one=$review" \
     "data.samples_per_gpu=$samples_per_gpu" data.workers_per_gpu=1 \
     log_config.interval=50
